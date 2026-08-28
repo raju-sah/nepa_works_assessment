@@ -9,6 +9,7 @@ import { eventIngestionSchema, EventIngestionFormValues } from "@/lib/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { MdSend, MdDataObject, MdAutoFixHigh } from "react-icons/md";
 import { IoCheckmarkCircle, IoAlertCircle } from "react-icons/io5";
+import toast from "react-hot-toast";
 
 interface IngestionModalProps {
   isOpen: boolean;
@@ -104,6 +105,7 @@ export function IngestionModal({ isOpen, onClose }: IngestionModalProps) {
       });
 
       setSubmitSuccess(true);
+      toast.success("Event successfully ingested!");
       queryClient.invalidateQueries({ queryKey: ["events"] });
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
 
@@ -113,6 +115,7 @@ export function IngestionModal({ isOpen, onClose }: IngestionModalProps) {
       }, 1000);
     } catch (err: any) {
       setSubmitError(err.message || "Failed to ingest event.");
+      toast.error(err.message || "Failed to ingest event.");
     } finally {
       setIsSubmitting(false);
     }

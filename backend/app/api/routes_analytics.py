@@ -13,6 +13,7 @@ from app.schemas.event import (
     EventTypeCount,
     HourlyTrend,
     TimeRange,
+    RFC7807Error,
 )
 
 settings = get_settings()
@@ -24,6 +25,11 @@ router = APIRouter(prefix="/api/events", tags=["Analytics"])
     response_model=AnalyticsResponse,
     status_code=status.HTTP_200_OK,
     summary="Retrieve aggregate analytics metrics over the past 24 hours",
+    responses={
+        422: {"model": RFC7807Error, "description": "Validation Error"},
+        429: {"model": RFC7807Error, "description": "Rate Limit Exceeded"},
+        503: {"model": RFC7807Error, "description": "Database Connection Error"},
+    }
 )
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def get_analytics(

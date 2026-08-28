@@ -16,6 +16,7 @@ from app.schemas.event import (
     EventResponse,
     PaginatedEventsResponse,
     PaginationMetadata,
+    RFC7807Error,
 )
 
 settings = get_settings()
@@ -27,6 +28,11 @@ router = APIRouter(prefix="/api/events", tags=["Events"])
     response_model=EventResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Ingest a new user activity event",
+    responses={
+        422: {"model": RFC7807Error, "description": "Validation Error"},
+        429: {"model": RFC7807Error, "description": "Rate Limit Exceeded"},
+        503: {"model": RFC7807Error, "description": "Database Connection Error"},
+    }
 )
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def create_event(
@@ -72,6 +78,11 @@ async def create_event(
     response_model=PaginatedEventsResponse,
     status_code=status.HTTP_200_OK,
     summary="Retrieve events with pagination, filtering, and payload search",
+    responses={
+        422: {"model": RFC7807Error, "description": "Validation Error"},
+        429: {"model": RFC7807Error, "description": "Rate Limit Exceeded"},
+        503: {"model": RFC7807Error, "description": "Database Connection Error"},
+    }
 )
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def get_events(

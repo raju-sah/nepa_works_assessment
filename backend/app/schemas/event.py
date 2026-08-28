@@ -33,6 +33,10 @@ class EventCreate(BaseModel):
         description="Timezone-aware ISO-8601 timestamp. Defaults to UTC current time."
     )
 
+    model_config = {
+        "extra": "forbid"
+    }
+
     @field_validator("user_id", "event_type")
     @classmethod
     def validate_non_blank(cls, v: str) -> str:
@@ -122,3 +126,16 @@ class AnalyticsResponse(BaseModel):
     unique_users_24h: int
     event_counts_per_type: List[EventTypeCount]
     hourly_trends: List[HourlyTrend]
+
+
+class RFC7807Error(BaseModel):
+    """
+    Standardized problem details (RFC 7807) for error responses.
+    """
+    type: str
+    title: str
+    status: int
+    detail: str
+    instance: Optional[str] = None
+    error: Optional[str] = None
+    details: Optional[Any] = None
