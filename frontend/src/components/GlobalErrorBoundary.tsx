@@ -21,7 +21,7 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
         
         <div className="w-full bg-slate-950 rounded border border-slate-800 p-3 overflow-auto max-h-32 text-left">
           <code className="text-xs text-red-400 font-mono break-words">
-            {error.message}
+            {error instanceof Error ? error.message : String(error)}
           </code>
         </div>
 
