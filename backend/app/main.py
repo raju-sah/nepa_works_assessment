@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +18,9 @@ from app.core.exceptions import (
 )
 from app.core.rate_limit import limiter
 from app.api.routes_health import router as health_router
+from app.api.routes_events import router as events_router
+from app.api.routes_analytics import router as analytics_router
+from app.api.websocket import router as websocket_router
 
 # Setup structured logging
 logging.basicConfig(
@@ -69,8 +71,11 @@ def create_app() -> FastAPI:
     app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
     app.add_exception_handler(Exception, generic_exception_handler)
 
-    # Include Routes
+    # Include Routers
     app.include_router(health_router)
+    app.include_router(events_router)
+    app.include_router(analytics_router)
+    app.include_router(websocket_router)
 
     return app
 
