@@ -5,7 +5,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError, OperationalError, InterfaceError, DBAPIError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import get_settings
@@ -13,7 +13,7 @@ from app.core.exceptions import (
     generic_exception_handler,
     http_exception_handler,
     rate_limit_exception_handler,
-    sqlalchemy_exception_handler,
+    database_exception_handler,
     validation_exception_handler,
 )
 from app.core.rate_limit import limiter
@@ -68,7 +68,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(RateLimitExceeded, rate_limit_exception_handler)
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
-    app.add_exception_handler(SQLAlchemyError, sqlalchemy_exception_handler)
+    app.add_exception_handler(OperationalError, database_exception_handler)
+    app.add_exception_handler(InterfaceError, database_exception_handler)
+    app.add_exception_handler(DBAPIError, database_exception_handler)
+    app.add_exception_handler(SQLAlchemyError, database_exception_handler)
     app.add_exception_handler(Exception, generic_exception_handler)
 
     # Include Routers

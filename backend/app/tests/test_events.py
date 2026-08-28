@@ -2,6 +2,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 import pytest
 from httpx import AsyncClient
+from sqlalchemy.exc import OperationalError
+from app.database import get_db
+from app.main import app
 
 
 @pytest.mark.asyncio
@@ -49,6 +52,7 @@ async def test_create_event_validation_errors(client: AsyncClient):
     assert res1.status_code == 422
     err1 = res1.json()
     assert err1["error"] == "VALIDATION_ERROR"
+    assert "details" in err1
 
     # Blank user_id
     res2 = await client.post(
@@ -67,6 +71,25 @@ async def test_create_event_validation_errors(client: AsyncClient):
         },
     )
     assert res3.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_database_connection_error_handling(client: AsyncClient):
+    """Verify RFC 7807 503 Service Unavailable when DB connection fails."""
+    async def mock_failing_db():
+        raise OperationalError("connection refused", {}, Exception("PostgreSQL down"))
+
+    app.dependency_overrides[get_db] = mock_failing_db
+    try:
+        res = await client.get("/api/events")
+        assert res.status_code == 503
+        data = res.json()
+        assert data["error"] == "DATABASE_CONNECTION_ERROR"
+        assert "temporarily unavailable" in data["message"]
+    finally:
+        # Restore normal test DB dependency
+        from app.tests.conftest import override_get_db
+        app.dependency_overrides[get_db] = override_get_db
 
 
 @pytest.mark.asyncio

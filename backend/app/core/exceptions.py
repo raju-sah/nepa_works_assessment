@@ -4,7 +4,12 @@ from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import (
+    SQLAlchemyError,
+    OperationalError,
+    InterfaceError,
+    DBAPIError,
+)
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("app.exceptions")
@@ -32,7 +37,10 @@ def create_error_response(
 async def validation_exception_handler(
     request: Request, exc: RequestValidationError
 ) -> JSONResponse:
-    """Handle Pydantic validation errors (422 Unprocessable Entity)."""
+    """
+    Handle invalid payload & schema validation errors (422 Unprocessable Entity).
+    Provides structured field-by-field error breakdowns.
+    """
     errors: List[Dict[str, Any]] = []
     for err in exc.errors():
         field_loc = " -> ".join([str(loc) for loc in err.get("loc", []) if loc != "body"])
@@ -71,7 +79,7 @@ async def rate_limit_exception_handler(
 async def http_exception_handler(
     request: Request, exc: StarletteHTTPException
 ) -> JSONResponse:
-    """Handle standard Starlette / FastAPI HTTPExceptions."""
+    """Handle standard Starlette / FastAPI HTTPExceptions (404, 405, etc)."""
     return create_error_response(
         status_code=exc.status_code,
         error_code="HTTP_ERROR",
@@ -80,15 +88,26 @@ async def http_exception_handler(
     )
 
 
-async def sqlalchemy_exception_handler(
-    request: Request, exc: SQLAlchemyError
+async def database_exception_handler(
+    request: Request, exc: Exception
 ) -> JSONResponse:
-    """Handle database errors gracefully (503 Service Unavailable / 500)."""
+    """
+    Handle PostgreSQL & SQLAlchemy database connection and query errors gracefully.
+    Returns HTTP 503 Service Unavailable with diagnostic error codes.
+    """
     logger.error(f"Database error encountered: {exc}", exc_info=True)
+    
+    error_detail = "Database connection failed or operation timed out."
+    if isinstance(exc, (OperationalError, InterfaceError)):
+        error_detail = "Unable to establish connection to PostgreSQL server."
+    elif isinstance(exc, DBAPIError):
+        error_detail = "Database driver error during transaction execution."
+
     return create_error_response(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        error_code="DATABASE_ERROR",
+        error_code="DATABASE_CONNECTION_ERROR",
         message="Database service is temporarily unavailable. Please retry shortly.",
+        details=error_detail,
     )
 
 
