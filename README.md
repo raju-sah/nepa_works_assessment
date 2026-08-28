@@ -21,30 +21,30 @@ A full-stack, enterprise-ready real-time event ingestion, observability, and ana
 
 ```mermaid
 graph TD
-    Client["Next.js 14 Frontend (App Router, Tailwind CSS, shadcn/ui, React Icons)"]
+    Client["Next.js Frontend (App Router, Tailwind CSS, React Icons)"]
     WSClient["WebSocket Client / 5s Poller Toggle"]
     
     subgraph FastAPI_Backend ["FastAPI Application (Python 3.12+, Asyncpg)"]
-        SlowApi["Rate Limiter (slowapi: 30 req/min per IP -> RFC 7807 429)"]
-        PydanticVal["Pydantic v2 Schemas & Exception Middleware"]
+        SlowApi["Rate Limiter (slowapi: 30 req/min per IP)"]
+        PydanticVal["Pydantic v2 Schemas & RFC 7807 Handlers"]
         EventRouter["Events Router (/api/events)"]
         AnalyticsRouter["Analytics Router (/api/events/analytics)"]
         WSManager["WebSocket ConnectionManager (/ws/events)"]
         AlchemyORM["SQLAlchemy 2.0 ORM + Alembic Migrations"]
     end
 
-    subgraph Database ["PostgreSQL 16 (TIMESTAMPTZ + JSONB)"]
-        PostgresDB[("events Table: id (UUID PK), user_id, event_type, payload JSONB (GIN Index), timestamp (TIMESTAMPTZ DESC)")]
+    subgraph Database ["PostgreSQL 16 Storage"]
+        PostgresDB[("events Table: UUID PK, user_id, event_type, payload JSONB, timestamp TIMESTAMPTZ")]
     end
 
-    Client -->|REST Requests (GET/POST)| SlowApi
-    WSClient <-->|Live Event Stream| WSManager
+    Client -->|"REST Requests (GET / POST)"| SlowApi
+    WSClient <-->|"Live Event Stream"| WSManager
     SlowApi --> PydanticVal
     PydanticVal --> EventRouter
     PydanticVal --> AnalyticsRouter
-    EventRouter -->|Async INSERT (Idempotent)| AlchemyORM
-    EventRouter -->|Broadcast new_event| WSManager
-    AnalyticsRouter -->|Single-Pass 24h SQL Aggregation| AlchemyORM
+    EventRouter -->|"Async INSERT (Idempotent)"| AlchemyORM
+    EventRouter -->|"Broadcast new_event"| WSManager
+    AnalyticsRouter -->|"Single-Pass 24h SQL Aggregation"| AlchemyORM
     AlchemyORM --> PostgresDB
 ```
 
@@ -72,14 +72,26 @@ Ensure Docker and Docker Compose are installed, then run:
 git clone https://github.com/<your-username>/nepa_works_assessment.git
 cd nepa_works_assessment
 
-# Start all services (PostgreSQL 16, FastAPI Backend, Next.js Frontend)
-docker compose up --build
+# Start all services with Docker Compose (or use `make up`)
+make up
+# or: docker compose up -d --build
 ```
 
 The application will be accessible at:
 - **Frontend Dashboard**: [http://localhost:3000](http://localhost:3000)
 - **Backend API & Swagger Docs**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check**: [http://localhost:8000/api/health](http://localhost:8000/api/health)
+- **Adminer Database UI**: [http://localhost:8080](http://localhost:8080)
+- **Health Check**: [http://localhost:8000/health](http://localhost:8000/health)
+
+#### 🛠️ Makefile Commands
+| Command | Description |
+| :--- | :--- |
+| `make up` | Build and start all containers in background |
+| `make down` | Stop and teardown all containers |
+| `make logs` | Tail logs across all services |
+| `make test-backend` | Run backend pytest test suite |
+| `make test-frontend` | Run frontend test suite |
+| `make seed` | Ingest realistic seed events into DB |
 
 ---
 
