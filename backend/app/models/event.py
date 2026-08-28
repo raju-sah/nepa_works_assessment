@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import String, DateTime, Index
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy import DateTime, Index, String, JSON, Uuid
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
 from app.database import Base
 
@@ -14,13 +14,13 @@ class EventModel(Base):
       - id: Unique UUIDv4 identifier
       - user_id: Identifier of the user triggering the event (indexed)
       - event_type: Classification string e.g. user_login, page_view (indexed)
-      - payload: Dynamic JSON metadata stored as JSONB with GIN index
+      - payload: Dynamic JSON metadata (stored as JSONB in PostgreSQL)
       - timestamp: Timezone-aware timestamp (TIMESTAMPTZ) in UTC (indexed DESC)
     """
     __tablename__ = "events"
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True).with_variant(PG_UUID(as_uuid=True), "postgresql"),
         primary_key=True,
         default=uuid.uuid4,
         index=True,
@@ -36,7 +36,7 @@ class EventModel(Base):
         index=True,
     )
     payload: Mapped[dict] = mapped_column(
-        JSONB,
+        JSON().with_variant(JSONB, "postgresql"),
         nullable=False,
         default=dict,
     )

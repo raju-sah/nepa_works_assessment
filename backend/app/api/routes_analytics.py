@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import List
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ router = APIRouter(prefix="/api/events", tags=["Analytics"])
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def get_analytics(
     request: Request,
+    response: Response,
     hours: int = Query(24, ge=1, le=168, description="Time window in hours (default 24h)"),
     db: AsyncSession = Depends(get_db),
 ):
@@ -77,8 +78,13 @@ async def get_analytics(
             )
         )
 
-    # 3. Hourly trends (bucketed by hour)
-    hour_col = func.date_trunc("hour", EventModel.timestamp)
+    # 3. Hourly trends (bucketed by hour - dialect aware for PostgreSQL & SQLite test runner)
+    dialect_name = db.bind.dialect.name if db.bind else "postgresql"
+    if dialect_name == "postgresql":
+        hour_col = func.date_trunc("hour", EventModel.timestamp)
+    else:
+        hour_col = func.strftime("%Y-%m-%dT%H:00:00", EventModel.timestamp)
+
     trend_stmt = (
         select(
             hour_col.label("hour_bucket"),

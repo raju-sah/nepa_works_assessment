@@ -2,7 +2,7 @@ import math
 import uuid
 from datetime import datetime
 from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import String, and_, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +31,7 @@ router = APIRouter(prefix="/api/events", tags=["Events"])
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def create_event(
     request: Request,
+    response: Response,
     event_in: EventCreate,
     db: AsyncSession = Depends(get_db),
 ):
@@ -75,6 +76,7 @@ async def create_event(
 @limiter.limit(f"{settings.RATE_LIMIT_PER_MINUTE}/minute")
 async def get_events(
     request: Request,
+    response: Response,
     page: int = Query(1, ge=1, description="Page number starting from 1"),
     limit: int = Query(20, ge=1, le=100, description="Items per page (max 100)"),
     event_type: Optional[str] = Query(None, description="Filter by event type (single or comma-separated)"),
@@ -103,7 +105,7 @@ async def get_events(
     if end_date:
         conditions.append(EventModel.timestamp <= end_date)
 
-    # Filter: Substring Search inside user_id or JSONB payload
+    # Filter: Substring Search inside user_id, event_type or JSONB payload
     if search:
         search_pattern = f"%{search.strip()}%"
         conditions.append(
